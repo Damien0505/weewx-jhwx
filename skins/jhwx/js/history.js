@@ -31,8 +31,8 @@ const VIEWS = {
   },
   rain: {
     title: 'Rain', unit: 'mm', dp: 1, sum: true, group: 'rain',
-    // bars = accumulation (left axis); rate = peak rain rate per bin on a second (right) axis
-    rate: { obs: 'rainRate', name: 'Peak rain rate', group: 'rainRate', dp: 1 },
+    // bars = accumulation (left axis); right = peak rain rate per bin on a second (right) axis
+    right: { obs: 'rainRate', agg: 'max', name: 'Peak rain rate', group: 'rainRate', dp: 1, zero: true },
     day: { bars: 'rain', binS: 1800, l1: 'Rain per 30 min', lWeek: 'Rain per 6 hours' },
     period: { bars: ['rain', 'sum'], monthName: 'Daily rain', yearName: 'Weekly rain', yearAgg: 'sum' },
   },
@@ -67,6 +67,8 @@ const VIEWS = {
   },
   indoor: {
     title: 'Indoor', unit: '°C', dp: 1, group: 'temp',
+    // humidity on the right axis, scaled to its own range
+    right: { obs: 'inHumidity', agg: 'avg', name: 'Humidity', periodName: 'Mean humidity', unit: '%', dp: 0, chip: true },
     day: { line: 'inTemp', l1: 'Indoor temperature' },
     period: { band: ['inTemp', 'min', 'max'], mean: ['inTemp', 'avg'], bandName: 'Daily high–low', lineName: 'Mean' },
   },
@@ -178,12 +180,14 @@ function buildChart(spec) {
       return `M${x.toFixed(1)} ${Y(v).toFixed(1)} h${bw.toFixed(1)} V${H} h-${bw.toFixed(1)} Z`;
     }).join(' ');
   }
-  // optional second (right) axis: a line on its own scale, 0-based (rain rate)
+  // optional second (right) axis: a line on its own scale, 0-based (rain
+  // rate) or fitted to the data (indoor humidity)
   if (spec.r) {
     const rv = spec.r.v;
-    let rhi = 0;
-    rv.forEach((v) => { if (v !== null && Number.isFinite(v)) rhi = Math.max(rhi, v); });
-    const rsc = niceScale(0, rhi || 1);
+    let rlo = Infinity;
+    let rhi = spec.r.zero ? 0 : -Infinity;
+    rv.forEach((v) => { if (v !== null && Number.isFinite(v)) { rlo = Math.min(rlo, v); rhi = Math.max(rhi, v); } });
+    const rsc = spec.r.zero || !Number.isFinite(rlo) ? niceScale(0, rhi || 1) : niceScale(rlo, rhi);
     const Y2 = (v) => H - (v - rsc.y0) / (rsc.y1 - rsc.y0) * H;
     const rt = spec.r.t;
     const rg = spec.r.gapS;
@@ -253,20 +257,21 @@ const midnight = (ts, addDays = 0) => {
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayTime = (x) => `${WEEKDAYS[new Date(x * 1000).getDay()]} ${fmtTime(x)}`;
 
-/** Add a right-axis line (e.g. rain rate) to a chart spec: convert to the
- *  display unit, register the series, a legend entry and a hover row.  t must
- *  line up with the bars' hover points; raw is in the view's native units. */
-function addRateSeries(view, spec, legend, t, raw, gapS) {
-  const g = view.rate.group;
-  const v = raw.map((x) => (x === null || x === undefined ? null : conv(g, x)));
-  const unit = unitLabel(g);
-  const dp = unitDp(g, view.rate.dp);
-  spec.r = { t, v, name: view.rate.name, unit, dp, gapS };
-  legend.push(['var(--rate)', `${view.rate.name} · ${unit}`]);
-  if (spec.hover) spec.hover.rows.push({ name: view.rate.name, color: 'var(--rate)', v, rate: true });
+/** Add the view's right-axis line (rain rate, indoor humidity) to a chart
+ *  spec: convert to the display unit, register the series, a legend entry and
+ *  a hover row.  t must line up with the hover points; raw is in the view's
+ *  native units. */
+function addRightSeries(view, spec, legend, t, raw, gapS, name = view.right.name) {
+  const g = view.right.group;
+  const v = raw.map((x) => (x === null || x === undefined ? null : g ? conv(g, x) : x));
+  const unit = g ? unitLabel(g) : view.right.unit;
+  const dp = g ? unitDp(g, view.right.dp) : view.right.dp;
+  if (!v.some((x) => x !== null && Number.isFinite(x))) return;   // no data (e.g. no indoor humidity sensor)
+  spec.r = { t, v, name, unit, dp, gapS, zero: !!view.right.zero };
+  legend.push(['var(--rate)', `${name} · ${unit} (right axis)`]);
+  if (spec.hover) spec.hover.rows.push({ name, color: 'var(--rate)', v, rate: true });
 }
 
-/** Day (5-minute records) or week (30-minute bins) chart. */
 /** Values of a {t, v} series (t ascending) at each of `ts` + off seconds,
  *  linearly interpolated; null outside it or next to a missing value. */
 function sampleSeries(m, ts, off) {
@@ -311,6 +316,7 @@ async function loadModel(cfg, variable) {
   }
 }
 
+/** Day (5-minute records) or week (30-minute bins) chart. */
 function dayChart(view, day, cfg, week = false) {
   const s = day.series;
   const t0 = day.start;
@@ -348,17 +354,17 @@ function dayChart(view, day, cfg, week = false) {
       rows: [{ name, color: 'var(--accent)', v: spec.bars.v, bar: true }],
       label: (x) => `${tLabel(x - bin / 2)} – ${fmtTime(x + bin / 2)}`,
     };
-    if (view.rate) {
+    if (view.right) {
       // peak rate within each bar's interval, aligned to the bar centres
       const vr = new Array(n).fill(null);
-      const rsrc = s[view.rate.obs] || [];
+      const rsrc = s[view.right.obs] || [];
       s.t.forEach((t, i) => {
         const rr = rsrc[i];
         if (rr === null || rr === undefined) return;
         const k = Math.min(n - 1, Math.floor((t - t0 - (week ? 0 : 1)) / bin));
         vr[k] = Math.max(vr[k] === null ? 0 : vr[k], rr);
       });
-      addRateSeries(view, spec, legend, spec.bars.t.map((x) => x + bin / 2), vr, bin * 2.5);
+      addRightSeries(view, spec, legend, spec.bars.t.map((x) => x + bin / 2), vr, bin * 2.5);
     }
   } else {
     spec.lines = [{ t: s.t, v: view.cv(s[view.day.line] || []), cls: 'l1' }];
@@ -375,6 +381,7 @@ function dayChart(view, day, cfg, week = false) {
       legend.push([color, view.day.l2]);
       spec.hover.rows.push({ name: view.day.l2, color, v: spec.lines[1].v });
     }
+    if (view.right) addRightSeries(view, spec, legend, s.t, s[view.right.obs] || [], gapS);
   }
   const chart = buildChart(spec);
   if (chart) chart.dash2 = !!view.day.dash2;
@@ -501,11 +508,11 @@ function periodChart(view, data, range, cfg) {
       rows: [{ name: barName, color: 'var(--accent)', v: vals, bar: true }],
       label: (x) => binLabel(x - slotS / 2),
     };
-    if (view.rate) {
-      // peak rate per bin, in native units for addRateSeries
-      const rrRaw = (d[view.rate.obs] && d[view.rate.obs].max) || d.days.map(() => null);
-      const r = binned(d.days, rrRaw, 'max', bin);
-      addRateSeries(view, spec, legend, r.t.map((x) => x + slotS / 2), r.v, slotS * 2.5);
+    if (view.right) {
+      // peak rate per bin, in native units for addRightSeries
+      const rrRaw = (d[view.right.obs] && d[view.right.obs][view.right.agg]) || d.days.map(() => null);
+      const r = binned(d.days, rrRaw, view.right.agg, bin);
+      addRightSeries(view, spec, legend, r.t.map((x) => x + slotS / 2), r.v, slotS * 2.5);
     }
   } else {
     const lo = get(p.band[0], p.band[1]);
@@ -526,6 +533,11 @@ function periodChart(view, data, range, cfg) {
       { name: p.lineName, color: 'var(--accent)', v: M }];
     if (!p.band[3]) rows.push({ name: 'Low', color: 'var(--muted)', v: L.v });
     spec.hover = { t, rows, label: (x) => binLabel(x - half) };
+    if (view.right) {
+      // the mean per point, in native units for addRightSeries
+      const raw = (d[view.right.obs] && d[view.right.obs][view.right.agg]) || d.days.map(() => null);
+      addRightSeries(view, spec, legend, t, binned(d.days, raw, 'avg', bin).v, spec.gapS, view.right.periodName || view.right.name);
+    }
   }
   const chart = buildChart(spec);
   let xl = [];
@@ -578,6 +590,11 @@ function finishChart(chart, view, spec, legend, xl, sub, cfg) {
     const l = los.filter((x) => x !== null && Number.isFinite(x));
     stats = [['Highest', fmtU(h.length ? Math.max(...h) : null)], ['Lowest', fmtU(l.length ? Math.min(...l) : null)],
       ['Mean', fmtU(mean.length ? mean.reduce((a, b) => a + b, 0) / mean.length : null)]];
+  }
+  if (spec.r && view.right && view.right.chip) {
+    // the right-axis series' range (indoor humidity), in its own unit
+    const r = spec.r.v.filter((x) => x !== null && Number.isFinite(x));
+    if (r.length) stats.push([spec.r.name, `${fmt(Math.min(...r), spec.r.dp)}–${fmt(Math.max(...r), spec.r.dp)} ${spec.r.unit}`]);
   }
   let marker = null;
   if (cfg.cutover && cfg.cutover > spec.t0 && cfg.cutover < spec.t1) {

@@ -14,7 +14,8 @@ A WeeWX 5 skin plus a static, vanilla-JS dashboard:
   from the station at that moment.
 - **History pop-up** for every reading: Day / 7-day / 30-day / Year charts, or a **custom date
   range** (daily, weekly or monthly values by its length, back to the start of the history) (hover for values,
-  dotted means, clear-sky maximum on solar), an almanac (today, month, year, station record);
+  dotted means, clear-sky maximum on solar, peak rain rate and indoor humidity on a right-hand
+  axis), an almanac (today, month, year, station record);
   **NOAA** reports from the header button.
 - **Heatmaps** (header button): year x month tables of lowest, mean and highest temperature,
   rainfall, rain days and strongest gust, each cell coloured by value, with a Year column and
