@@ -105,6 +105,12 @@ class JhwxHelper(object):
         fire = extras.get('fire_danger', {})
         self.fire_enabled = weeutil.weeutil.to_bool(fire.get('enable', False))
         self.fire_info = {k: fire.get(k, '') for k in ('info_name', 'info_url', 'info_extra')}
+        # estimated FBI: fuel types (grass and/or forest, blank = none) and their settings
+        self.fire_info.update({k: fire.get(k, '') for k in (
+            'fuel', 'grass_condition', 'grass_curing', 'grass_load',
+            'forest_surface_load', 'forest_near_surface_load', 'forest_elevated_load',
+            'forest_elevated_height', 'forest_canopy_load', 'forest_canopy_height',
+            'fhs_surface', 'fhs_near_surface', 'near_surface_height')})
         # [[mslp]] subsection; a plain "mslp = false" (older skin.conf) still works
         mslp = extras.get('mslp', {})
         if not isinstance(mslp, dict):

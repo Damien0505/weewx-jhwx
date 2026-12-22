@@ -84,9 +84,9 @@ export function gaugeDefs(cfg) {
       lcd: (R) => fmtUL('rain', etOf(R, 'day'), 1) },
   ];
   if (opt.fire && opt.fire.enabled) {
-    // FFDI 0-100 in the AFDRS-style bands' colours (Catastrophic, 100+, is the stop)
+    // FFDI 0-100 in its rating bands' colours (Code Red, 100+, is the stop)
     const edges = FIRE_LEVELS.map((l) => l.min).filter((m) => m > 0 && m < 100).sort((x, y) => x - y);
-    defs.push({ id: 'g-fire', ref: 'fire', field: 'outTemp', title: 'Fire danger', min: 0, max: 100,
+    defs.push({ id: 'g-fire', ref: 'fire', field: 'outTemp', title: 'Fire danger (FFDI)', min: 0, max: 100,
       majors: 10, minors: 2, labelEvery: 2,
       sections: edges.map((lo, i) => [lo, edges[i + 1] || 100, fireBand(lo).color]),
       value: (R) => fireNow(R), maxv: (R) => firePeakToday(R),

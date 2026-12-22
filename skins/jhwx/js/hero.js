@@ -5,8 +5,8 @@ import { fmt, fmtTime, compassPoint, fmtSigned, fmtU, fmtUL, fmtDeg, conv, unitD
 import { icon } from './icons.js';
 import { pressureTendency, TREND_RULES } from './trend.js';
 import { currentConditions } from './conditions.js';
-import { fireNow } from './tiles.js';
-import { fireBand } from './fire.js';
+import { fireNow, fbiNow } from './tiles.js';
+import { fireBand, fbiBand } from './fire.js';
 
 const WORD = { up: 'Rising', down: 'Falling', steady: 'Steady' };
 
@@ -69,16 +69,20 @@ export function renderHero(root, R, trends, cfg, sunAlt, cloud) {
     trendEl.textContent = '';
   }
 
-  // fire danger badge, only when there is a rating (Moderate and above)
+  // fire danger badge, only from FFDI High (12) up; the estimated FBI rides along
   const ffdi = fireNow(R);
   const band = fireBand(ffdi);
+  const fopt = (cfg.options && cfg.options.fire) || {};
   const fire = q('.hero-fire');
-  fire.hidden = !(cfg.options && cfg.options.fire.enabled) || !band || ffdi < 12;
+  fire.hidden = !fopt.enabled || !band || ffdi < 12;
   if (!fire.hidden) {
-    fire.textContent = `Fire danger ${band.name} · FFDI ${Math.round(ffdi)}`;
+    const fb = fbiNow(R, fopt);
+    const fbb = fb && fbiBand(fb.v);
+    fire.textContent = `FFDI ${Math.round(ffdi)} ${band.name}${fbb ? ` · FBI ${fb.v} ${fbb.name}` : ''}`;
     fire.style.background = band.color;
     fire.style.color = band.ink;
-    fire.setAttribute('aria-label', `Fire danger ${band.name}, forest fire danger index ${Math.round(ffdi)}, indicative. Open history`);
+    fire.setAttribute('aria-label', `Fire danger, indicative: forest fire danger index ${Math.round(ffdi)}, ${band.name}`
+      + `${fbb ? `; estimated fire behaviour index ${fb.v} (${fb.fuel}), ${fbb.name}` : ''}. Open history`);
   }
 
   const t = R.today('outTemp');

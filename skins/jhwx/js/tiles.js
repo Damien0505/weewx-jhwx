@@ -7,7 +7,7 @@ import {
   fmtSigned, conv, unitDp,
 } from './units.js';
 import { TREND_RULES, pressureTendency, sparkPaths } from './trend.js';
-import { ffdi, fireBand } from './fire.js';
+import { ffdi, fireBand, fbi, fbiBand, fbiSettings } from './fire.js';
 
 const sameLocalDay = (a, b) => a.getFullYear() === b.getFullYear()
   && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -84,11 +84,20 @@ const droughtFactor = (R) => {
   return f && Number.isFinite(f.df) ? f.df : null;
 };
 
+/** 10-minute mean wind now (the latest reading until there is a mean). */
+const wind10 = (R) => {
+  const v = R.trends.mean('windSpeed', 600);
+  return Number.isFinite(v) ? v : R.get('windSpeed').v;
+};
+
 /** FFDI now: live temperature and humidity, 10-minute mean wind. */
 export function fireNow(R) {
-  const v = R.trends.mean('windSpeed', 600);
-  const wind = Number.isFinite(v) ? v : R.get('windSpeed').v;
-  return ffdi(R.get('outTemp').v, R.get('outHumidity').v, wind, droughtFactor(R));
+  return ffdi(R.get('outTemp').v, R.get('outHumidity').v, wind10(R), droughtFactor(R));
+}
+
+/** Highest estimated FBI now over the configured fuel types: { v, fuel } or null. */
+export function fbiNow(R, opt) {
+  return fbi(R.get('outTemp').v, R.get('outHumidity').v, wind10(R), droughtFactor(R), fbiSettings(opt));
 }
 
 /** Highest FFDI so far today from the 10-minute history in the trend buffer. */
@@ -269,7 +278,7 @@ export function tileDefs(cfg) {
       },
     },
     {
-      id: 'fire', label: 'Fire danger', field: 'outTemp', sensor: 'Indicative',
+      id: 'fire', label: 'Fire danger', field: 'outTemp', sensor: 'FFDI · indicative',
       enabled: Boolean(opt.fire && opt.fire.enabled),
       value: (R) => fmt(fireNow(R), 0),
       unit: (R) => { const b = fireBand(fireNow(R)); return b ? b.name : ''; },
@@ -278,10 +287,13 @@ export function tileDefs(cfg) {
         const f = R.current && R.current.fire;
         const pk = firePeakToday(R);
         const pb = fireBand(pk);
+        const st = fbiSettings(opt.fire);
+        const fb = fbiNow(R, opt.fire);
         return [
+          ...(st.fuels.length ? [[fb ? `FBI (${fb.fuel}, est.)` : 'FBI (est.)', fb ? `${fb.v} · ${fbiBand(fb.v).name}` : '—']] : []),
           ['Drought factor', f && Number.isFinite(f.df) ? `${fmt(f.df, 1)} of 10` : '—'],
           ['Soil dryness (KBDI)', f && Number.isFinite(f.kbdi) ? `${fmt(f.kbdi, 0)} mm` : '—'],
-          ['Peak today', pk === null ? '—' : `${fmt(pk, 0)} · ${pb.name}`],
+          ['Peak FFDI today', pk === null ? '—' : `${fmt(pk, 0)} · ${pb.name}`],
         ];
       },
     },

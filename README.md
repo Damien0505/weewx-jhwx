@@ -25,8 +25,11 @@ A WeeWX 5 skin plus a static, vanilla-JS dashboard:
   7 days, with the 7-day rain − ET water balance, history and a plain-language explanation.
 - **Fire danger** (indicative, Australia, off by default): McArthur Forest FFDI from live
   temperature, humidity and 10-minute wind, with a drought factor (KBDI + Griffiths) computed
-  from the station's own rain and temperature history, shown in AFDRS-style bands. Not an
-  official rating.
+  from the station's own rain and temperature history, rated on the FFDI scale (Victoria,
+  before September 2022: Low–Moderate to Code Red). Alongside it, an estimated AFDRS **Fire
+  Behaviour Index** for grassland and/or dry forest (the highest; simplified from the AFDRS
+  technical guides v2024.6.0) on the current scale (No rating to Catastrophic). Not an official
+  rating.
 - **7-day forecast** (Open-Meteo, with each day's maximum UV): click a day, or the hero's outlook line, for its **hourly
   forecast** (temperature and feels-like, chance and amount of rain, wind, gusts, UV); **rain radar** (RainViewer) with nearest echo (light rain or heavier by default; viewers can choose)
   and the rain heading for the station: each rain cell tracked over the last hour of frames, its projected path,
@@ -196,6 +199,11 @@ skin's `[Extras]`; a restart picks them up.
 | `[[power]] battery_low`, `battery_fair` | 2.4, 2.8 | below these the battery reads Low / Fair |
 | `[[fire_danger]] enable` | `false` | indicative fire danger tile, Now-card badge and history (Australian method) |
 | `[[fire_danger]] info_name`, `info_url`, `info_extra` | blank | where to check official ratings, e.g. `CFA`, its URL, `or the VicEmergency app` |
+| `[[fire_danger]] fuel` | `grass` | fuel types for the estimated FBI: `grass`, `forest` (dry eucalypt), `forest, grass` (the highest is shown) or blank for none |
+| `[[fire_danger]] grass_condition`, `grass_curing`, `grass_load` | `grazed`, `80`, blank | grass: `natural` / `grazed` / `eaten_out`, curing % (update it with the season), fuel load t/ha (blank = 4.5 / 2.7 / 1.5) |
+| `[[fire_danger]] forest_surface_load`, `forest_near_surface_load`, `forest_elevated_load`, `forest_canopy_load` | `10`, `3.5`, `2`, `4` | forest fuel layers, t/ha: surface litter counts up to 10; elevated fuel burns once flames pass 1 m, half the canopy once they reach 2/3 of its height |
+| `[[fire_danger]] forest_elevated_height`, `forest_canopy_height` | `1`, `20` | metres |
+| `[[fire_danger]] fhs_surface`, `fhs_near_surface`, `near_surface_height` | `3`, `2`, `20` | forest fuel hazard scores 0–4, near-surface fuel height cm (max 20) |
 | `[[radar]] min_dbz` | 20 | weakest radar echo counted as rain near the station (6 any, 20 light, 30 moderate, 40 heavy); viewers can change it under the map |
 | `[[mslp]] enable` | `true` | pressure chart (WeeWX fetches the grid, see above) |
 | `[[mslp]] bounds` | 42 x 78 degrees centred on the station | `north, south, west, east` |

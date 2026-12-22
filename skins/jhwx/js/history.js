@@ -2,7 +2,7 @@
 
 import { loadJson } from './data.js';
 import { fmt, fmtTime, compassPoint, conv, unitLabel, unitDp } from './units.js';
-import { ffdiSeries, fireBand, FIRE_LEVELS } from './fire.js';
+import { fireSeries, fireBand, fbiBand, fbiSettings, FIRE_LEVELS, FBI_LEVELS } from './fire.js';
 
 const W = 800;
 const H = 260;
@@ -58,11 +58,13 @@ const VIEWS = {
     period: { bars: ['ET', 'sum'], monthName: 'Daily ET', yearName: 'Weekly ET', yearAgg: 'sum' },
   },
   fire: {
-    title: 'Fire danger (Forest FFDI)', unit: 'FFDI', dp: 0, fire: true,
-    // coloured rating bands behind the FFDI line; the hover names the level
+    title: 'Fire danger (FFDI and FBI)', unit: 'FFDI', dp: 0, fire: true,
+    // FFDI rating bands behind the FFDI line; the hover names each line's level.
+    // The estimated FBI (when a fuel type is set) is the second line, on its own scale's levels.
     zones: FIRE_LEVELS.filter((l) => l.min > 0).map((l, i, a) => ({ from: l.min, to: i ? a[i - 1].min : Infinity, color: l.color })),
     suffix: (v) => { const b = fireBand(v); return b ? ` · ${b.name}` : ''; },
-    day: { line: 'ffdi', l1: 'Forest FFDI (indicative)' },
+    day: { line: 'ffdi', l1: 'Forest FFDI (indicative)', line2: 'fbi', l2: 'FBI (estimated)', unit2: 'FBI',
+      suffix2: (v) => { const b = fbiBand(v); return b ? ` · ${b.name}` : ''; } },
     period: { bars: ['droughtFactor', 'avg'], unit: 'DF', dp: 1, monthName: 'Drought factor', yearName: 'Weekly mean drought factor', yearAgg: 'avg' },
   },
   indoor: {
@@ -379,7 +381,17 @@ function dayChart(view, day, cfg, week = false) {
       const color = view.day.dash2 ? 'var(--muted)' : 'var(--up)';
       spec.lines.push({ t: s.t, v: view.cv(ref), cls: 'l2', noMean: !!view.day.dash2 });
       legend.push([color, view.day.l2]);
-      spec.hover.rows.push({ name: view.day.l2, color, v: spec.lines[1].v });
+      const many = day.fbiFuels && day.fbiFuels.length > 1;
+      const l2 = many ? `${view.day.l2.replace(/\)$/, '')}, highest)` : view.day.l2;
+      legend[legend.length - 1][1] = l2;
+      spec.hover.rows.push({ name: l2, color, v: spec.lines[1].v, unit: view.day.unit2, suffix: view.day.suffix2 });
+      // fire: each fuel type's FBI as a hover row under the highest
+      if (many) {
+        for (const fuel of day.fbiFuels) {
+          spec.hover.rows.push({ name: `· ${fuel}`, color: 'transparent', v: view.cv(s[`fbi_${fuel}`] || []),
+            unit: view.day.unit2, suffix: view.day.suffix2 });
+        }
+      }
     }
     if (view.right) addRightSeries(view, spec, legend, s.t, s[view.right.obs] || [], gapS);
   }
@@ -1025,15 +1037,23 @@ export class HistoryDialog {
     }
     if (!view.fire) return;
     const period = this.range === 'month' || this.range === 'year' || this.range === 'custom';
-    const rows = FIRE_LEVELS.slice().reverse().map((l) => `
+    const st = fbiSettings(this.cfg.options && this.cfg.options.fire);
+    const table = (levels) => levels.slice().reverse().map((l) => `
       <div class="fx-row"><span class="fx-chip" style="background:${l.color};color:${l.ink}">${l.name}</span>
-        <span class="fx-range mono">${l.range}</span><span>${l.advice}</span></div>`).join('');
+        <span class="fx-range mono">${l.range}</span><span>${l.advice || ''}</span></div>`).join('');
+    const f = st.forest;
+    const fuels = st.fuels.map((x) => (x === 'grass'
+      ? `${st.grass.condition.replace('_', ' ')} grassland, ${st.grass.curing}% cured, ${st.grass.load} t/ha`
+      : `dry eucalypt forest, ${f.surface + f.nearSurface + f.elevated + f.canopy} t/ha (surface ${f.surface}, near-surface ${f.nearSurface}, elevated ${f.elevated}, canopy ${f.canopy})`)).join('; ');
     box.innerHTML = `
-      <h3>What the levels mean</h3>
-      <div class="fx-rows">${rows}</div>
+      <h3>FFDI levels (Victoria, before September 2022)</h3>
+      <div class="fx-rows">${table(FIRE_LEVELS)}</div>
+      ${st.fuels.length ? `<h3>FBI levels (Australian Fire Danger Rating System, now)</h3>
+      <div class="fx-rows">${table(FBI_LEVELS)}</div>` : ''}
       <p class="muted">${period
-    ? '<strong>Drought factor</strong> (this chart) measures how dry the fuel is, from 0 (soaked by recent rain) to 10 (fully dry, nothing has fallen for weeks). It comes from this station’s rain and daily maximum temperature. On top of it, hot, dry and windy weather drives the fire danger index above.'
-    : '<strong>Forest Fire Danger Index</strong> (McArthur) combines temperature, humidity, wind and how dry the fuel is (the drought factor, from this station’s rain history). The higher it climbs, the faster a fire would spread and the harder it would be to control.'}
+    ? '<strong>Drought factor</strong> (this chart) measures how dry the fuel is, from 0 (soaked by recent rain) to 10 (fully dry, nothing has fallen for weeks). It comes from this station’s rain and daily maximum temperature. On top of it, hot, dry and windy weather drives the fire danger indices.'
+    : '<strong>Forest Fire Danger Index</strong> (McArthur) combines temperature, humidity, wind and how dry the fuel is (the drought factor, from this station’s rain history). The higher it climbs, the faster a fire would spread and the harder it would be to control. It is rated on its own scale, which the current system replaced in 2022.'}
+      ${st.fuels.length ? `The <strong>Fire Behaviour Index</strong> is what today’s ratings use: how intense a fire would be in a given fuel type${st.fuels.length > 1 ? ', taking the highest' : ''}. Here: ${fuels}. It is estimated with the published AFDRS models, simplified (dry forest, no slope), from this station’s readings and fixed fuel settings, so it can differ a lot from the official district rating.` : ''}
       Calculated from this weather station, so it is indicative only: ${this._officialFire()}</p>`;
   }
 
@@ -1047,12 +1067,19 @@ export class HistoryDialog {
     return `for official ratings and warnings check ${link}${f.info_extra ? ` ${esc(f.info_extra)}` : ''}.`;
   }
 
-  /** Fire danger is derived: FFDI per record from temperature, humidity and
-   *  wind with that day's drought factor; daily drought factor for periods. */
+  /** Fire danger is derived: FFDI (and the estimated FBI) per record from
+   *  temperature, humidity and wind with that day's drought factor; daily
+   *  drought factor for periods. */
   async _fireData(data) {
     const f = (await this._load('fire')).fire;
     const daily = f && f.daily;
-    if (data.series) return { ...data, series: { ...data.series, ffdi: ffdiSeries(data.series, daily) } };
+    if (data.series) {
+      const st = fbiSettings(this.cfg.options && this.cfg.options.fire);
+      const fs = fireSeries(data.series, daily, st);
+      // the FBI line is the highest fuel type; each fuel type gets a hover row
+      const fbis = st.fuels.length ? fs : { ffdi: fs.ffdi };
+      return { ...data, series: { ...data.series, ...fbis }, fbiFuels: st.fuels.length > 1 ? st.fuels : [] };
+    }
     const byDay = new Map(daily ? daily.days.map((d, i) => [d, daily.df[i]]) : []);
     const days = data.daily.days;
     return { ...data, daily: { days, droughtFactor: { avg: days.map((d) => byDay.get(d) ?? null) } } };
@@ -1154,7 +1181,8 @@ export class HistoryDialog {
       sw.style.background = row.color;
       const u = row.unit || h.unit;
       const dp = row.dp ?? h.dp;
-      line.append(sw, `${row.name} `, el('strong', 'num', `${fmt(row.val, dp)} ${u}${!row.rate && h.suffix ? h.suffix(row.val) : ''}`));
+      const sfx = row.suffix || (!row.rate && h.suffix);
+      line.append(sw, `${row.name} `, el('strong', 'num', `${fmt(row.val, dp)} ${u}${sfx ? sfx(row.val) : ''}`));
       return line;
     }));
     // keep the read-out inside the chart: right of the line, or left near the edge
