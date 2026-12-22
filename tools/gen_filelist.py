@@ -15,7 +15,8 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INSTALL = os.path.join(REPO, 'install.py')
 ROOTS = ['bin/user', 'skins/jhwx']
-INCLUDE_BIN = ('jhwx.py', 'jhwx_fire.py', 'jhwx_history.py', 'jhwx_lightning.py', 'jhwx_mslp.py')
+INCLUDE_BIN = ('jhwx.py', 'jhwx_fire.py', 'jhwx_history.py', 'jhwx_lightning.py', 'jhwx_mslp.py',
+               'jhwx_tfb.py')
 
 
 def tree():

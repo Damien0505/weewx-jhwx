@@ -29,7 +29,10 @@ A WeeWX 5 skin plus a static, vanilla-JS dashboard:
   before September 2022: Low–Moderate to Code Red). Alongside it, an estimated AFDRS **Fire
   Behaviour Index** for grassland and/or dry forest (the highest; simplified from the AFDRS
   technical guides v2024.6.0) on the current scale (No rating to Catastrophic). Not an official
-  rating.
+  rating. Optionally, from a CFA fire district feed (fetched by WeeWX every 30 minutes): a
+  **Total Fire Ban** badge on the Now card (today, or declared for tomorrow), the official
+  rating for today on the fire tile, and each day's official rating (with TFB) on the forecast
+  cards it covers (usually 4–5 days).
 - **7-day forecast** (Open-Meteo, with each day's maximum UV): click a day, or the hero's outlook line, for its **hourly
   forecast** (temperature and feels-like, chance and amount of rain, wind, gusts, UV); **rain radar** (RainViewer) with nearest echo (light rain or heavier by default; viewers can choose)
   and the rain heading for the station: each rain cell tracked over the last hour of frames, its projected path,
@@ -55,6 +58,7 @@ The skin writes static files each report cycle (every 5 minutes) into its `HTML_
 | `data/day.json` | last 24 h of archive records (trend seeds, sparklines, Day charts) |
 | `data/week.json` | last 7 days in 30-minute bins (7-day charts) |
 | `data/fire.json` | daily drought index and drought factor (fire-danger history) |
+| `data/tfb.json` | Total Fire Ban and official rating, today and the next few days (refreshed every 30 min) |
 | `data/month.json`, `data/year.json` | one value per day from the daily summaries (last 30 days / this year) |
 | `data/heatmap.json` | year x month climate grid for the heatmaps (refreshed hourly) |
 | `data/daily-YYYY.json` | one value per day per calendar year (custom date ranges; past years written once) |
@@ -90,7 +94,7 @@ Strikes are kept for an hour.
 weectl extension install /path/to/weewx_skin      # or a .zip of this repository
 ```
 
-The installer copies `bin/user/jhwx*.py` (search list, history, fire danger, pressure grid),
+The installer copies `bin/user/jhwx*.py` (search list, history, fire danger, Total Fire Ban feed, pressure grid),
 plus `skins/jhwx/`.
 It also adds this report:
 
@@ -203,6 +207,7 @@ skin's `[Extras]`; a restart picks them up.
 | `[[fire_danger]] grass_condition`, `grass_curing`, `grass_load` | `grazed`, `80`, blank | grass: `natural` / `grazed` / `eaten_out`, curing % (update it with the season), fuel load t/ha (blank = 4.5 / 2.7 / 1.5) |
 | `[[fire_danger]] forest_surface_load`, `forest_near_surface_load`, `forest_elevated_load`, `forest_canopy_load` | `10`, `3.5`, `2`, `4` | forest fuel layers, t/ha: surface litter counts up to 10; elevated fuel burns once flames pass 1 m, half the canopy once they reach 2/3 of its height |
 | `[[fire_danger]] forest_elevated_height`, `forest_canopy_height` | `1`, `20` | metres |
+| `[[fire_danger]] tfb_feed` | blank | CFA (Victoria) fire district RSS feed for the Total Fire Ban badge and official ratings, e.g. `https://www.cfa.vic.gov.au/cfa/rssfeed/central-firedistrict_rss.xml`; blank = off |
 | `[[fire_danger]] fhs_surface`, `fhs_near_surface`, `near_surface_height` | `3`, `2`, `20` | forest fuel hazard scores 0–4, near-surface fuel height cm (max 20) |
 | `[[radar]] min_dbz` | 20 | weakest radar echo counted as rain near the station (6 any, 20 light, 30 moderate, 40 heavy); viewers can change it under the map |
 | `[[mslp]] enable` | `true` | pressure chart (WeeWX fetches the grid, see above) |
@@ -236,6 +241,7 @@ This station's settings, for example:
                 enable = true
                 info_name = CFA
                 info_url = https://www.cfa.vic.gov.au/warnings-restrictions/fire-danger-ratings
+                tfb_feed = https://www.cfa.vic.gov.au/cfa/rssfeed/central-firedistrict_rss.xml
             [[[[mslp]]]]
                 bounds = -6, -48, 102, 180
                 chart_name = BoM synoptic chart

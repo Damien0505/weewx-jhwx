@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { pressureTendency, TREND_RULES } from './trend.js';
 import { currentConditions } from './conditions.js';
 import { fireNow, fbiNow } from './tiles.js';
-import { fireBand, fbiBand } from './fire.js';
+import { fireBand, fbiBand, tfbDay, isoDay } from './fire.js';
 
 const WORD = { up: 'Rising', down: 'Falling', steady: 'Steady' };
 
@@ -47,7 +47,26 @@ function uvText(uv) {
   return `${fmt(v, 1)} · ${uvCategory(v)}`;
 }
 
-export function renderHero(root, R, trends, cfg, sunAlt, cloud) {
+/** Total Fire Ban badge from data/tfb.json (fire agency feed): filled red
+ *  when a ban is in force today, outlined when one is declared for tomorrow. */
+function renderTfb(el, tfb, fopt) {
+  const on = fopt.enabled && fopt.tfb;
+  const today = on && tfbDay(tfb, isoDay(0));
+  const tomorrow = on && tfbDay(tfb, isoDay(1));
+  const hit = today && today.tfb ? ['today', today] : tomorrow && tomorrow.tfb ? ['tomorrow', tomorrow] : null;
+  el.hidden = !hit;
+  if (!hit) return;
+  const [when, d] = hit;
+  const src = tfb.source || 'fire agency';
+  el.textContent = `Total Fire Ban ${when}`;
+  el.classList.toggle('today', when === 'today');
+  if (fopt.info_url) el.href = fopt.info_url; else el.removeAttribute('href');
+  const rating = d.rating ? ` ${d.district || 'District'} fire danger rating: ${d.rating}.` : '';
+  el.title = `${d.text}${rating} Source: ${src}.`;
+  el.setAttribute('aria-label', `Total Fire Ban ${when}.${rating} Source: ${src}${fopt.info_url ? ', opens their website' : ''}`);
+}
+
+export function renderHero(root, R, trends, cfg, sunAlt, cloud, tfb) {
   const q = (s) => root.querySelector(s);
   const cond = currentConditions(R, trends, sunAlt, cloud);
   const key = cond.icon;
@@ -84,6 +103,8 @@ export function renderHero(root, R, trends, cfg, sunAlt, cloud) {
     fire.setAttribute('aria-label', `Fire danger, indicative: forest fire danger index ${Math.round(ffdi)}, ${band.name}`
       + `${fbb ? `; estimated fire behaviour index ${fb.v} (${fb.fuel}), ${fbb.name}` : ''}. Open history`);
   }
+
+  renderTfb(q('.hero-tfb'), tfb, fopt);
 
   const t = R.today('outTemp');
   const ws = R.get('windSpeed').v;

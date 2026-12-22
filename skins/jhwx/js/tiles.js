@@ -7,7 +7,7 @@ import {
   fmtSigned, conv, unitDp,
 } from './units.js';
 import { TREND_RULES, pressureTendency, sparkPaths } from './trend.js';
-import { ffdi, fireBand, fbi, fbiBand, fbiSettings } from './fire.js';
+import { ffdi, fireBand, fbi, fbiBand, fbiSettings, tfbDay, isoDay } from './fire.js';
 
 const sameLocalDay = (a, b) => a.getFullYear() === b.getFullYear()
   && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -289,7 +289,12 @@ export function tileDefs(cfg) {
         const pb = fireBand(pk);
         const st = fbiSettings(opt.fire);
         const fb = fbiNow(R, opt.fire);
+        // official rating and Total Fire Ban from the fire agency feed (data/tfb.json)
+        const off = opt.fire.tfb ? tfbDay(R.tfb, isoDay(0)) : null;
+        const offRow = opt.fire.tfb ? [[`${(R.tfb && R.tfb.source) || 'Official'} rating today`,
+          off && off.rating ? `${off.rating}${off.tfb ? ' · Total Fire Ban' : ''}` : '—']] : [];
         return [
+          ...offRow,
           ...(st.fuels.length ? [[fb ? `FBI (${fb.fuel}, est.)` : 'FBI (est.)', fb ? `${fb.v} · ${fbiBand(fb.v).name}` : '—']] : []),
           ['Drought factor', f && Number.isFinite(f.df) ? `${fmt(f.df, 1)} of 10` : '—'],
           ['Soil dryness (KBDI)', f && Number.isFinite(f.kbdi) ? `${fmt(f.kbdi, 0)} mm` : '—'],

@@ -26,6 +26,7 @@ FILES = [
         'bin/user/jhwx_history.py',
         'bin/user/jhwx_lightning.py',
         'bin/user/jhwx_mslp.py',
+        'bin/user/jhwx_tfb.py',
     ]),
     ('skins/jhwx', [
         'skins/jhwx/index.html',
@@ -51,6 +52,7 @@ FILES = [
         'skins/jhwx/data/month.json.tmpl',
         'skins/jhwx/data/mslp.json.tmpl',
         'skins/jhwx/data/noaa-index.json.tmpl',
+        'skins/jhwx/data/tfb.json.tmpl',
         'skins/jhwx/data/week.json.tmpl',
         'skins/jhwx/data/year.json.tmpl',
     ]),

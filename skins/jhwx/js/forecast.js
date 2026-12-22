@@ -2,6 +2,7 @@
 // Also supplies current cloud cover (night-time conditions icon), today's
 // outlook line, tomorrow's UV maximum and the hourly forecast (hourly.js).
 
+import { tfbDay, fbiLevelNamed } from './fire.js';
 import { fmtAge, compassPoint, fmtUL, fmtDeg, unitPref, uvCategory, fmt } from './units.js';
 import { icon } from './icons.js';
 
@@ -141,14 +142,14 @@ const dateFmt = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short
 
 /** Day cards; each opens that day's hourly forecast (data-day).  Rebuilt only
  *  when the data or display units change, so a click is never lost. */
-export function renderForecast(root, fc) {
+export function renderForecast(root, fc, tfb) {
   const grid = root.querySelector('.fc-grid');
   root.querySelector('.fc-age').textContent = `Open-Meteo · station lat/lon from weewx.conf · ${fc.ageText()}`;
   if (!fc.data) {
     if (!grid.childElementCount) grid.textContent = fc.error ? 'Forecast unavailable.' : 'Loading forecast…';
     return;
   }
-  const key = `${fc.fetchedAt}|${unitPref('temp')}|${unitPref('rain')}|${unitPref('wind')}|${new Date().toDateString()}`;
+  const key = `${fc.fetchedAt}|${unitPref('temp')}|${unitPref('rain')}|${unitPref('wind')}|${new Date().toDateString()}|${tfb ? tfb.fetched : ''}`;
   if (grid.dataset.key === key) return;
   grid.dataset.key = key;
   const days = [];
@@ -174,7 +175,8 @@ export function renderForecast(root, fc) {
       </div>
       <div class="fc-rain"><span class="fc-pop"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5C6 1.5 2.5 5.6 2.5 7.6a3.5 3.5 0 0 0 7 0C9.5 5.6 6 1.5 6 1.5z" style="fill:#2F7BD8"/></svg><span></span></span><span class="muted fc-mm"></span></div>
       <div class="muted fc-wind"></div>
-      <div class="fc-uv"><i class="fc-uvdot" aria-hidden="true"></i><span class="muted">UV</span> <b class="num"></b> <span class="muted fc-uvcat"></span></div>`;
+      <div class="fc-uv"><i class="fc-uvdot" aria-hidden="true"></i><span class="muted">UV</span> <b class="num"></b> <span class="muted fc-uvcat"></span></div>
+      ${tfb ? '<div class="fc-fdr"><i class="fc-fdrdot" aria-hidden="true"></i><span class="muted">Fire</span> <b></b><span class="fc-tfb" hidden>TFB</span></div>' : ''}`;
     el.querySelector('.fc-name').textContent = i === 0 ? 'Today' : dayFmt.format(dt);
     el.querySelector('.fc-date').textContent = dateFmt.format(dt);
     el.querySelector('.fc-desc').textContent = text;
@@ -188,8 +190,20 @@ export function renderForecast(root, fc) {
     el.querySelector('.fc-uv b').textContent = uvOk ? fmt(d.uv, 0) : '—';
     el.querySelector('.fc-uvcat').textContent = cat;
     el.querySelector('.fc-uv').dataset.cat = cat.toLowerCase().replace(' ', '-');
+    // official fire danger rating and Total Fire Ban (fire agency feed), where it covers the day
+    const off = tfb ? tfbDay(tfb, d.date) : null;
+    const lvl = off && fbiLevelNamed(off.rating);
+    if (tfb) {
+      const fdr = el.querySelector('.fc-fdr');
+      fdr.querySelector('b').textContent = off && off.rating ? off.rating : '—';
+      if (lvl && lvl.min > 0) fdr.querySelector('.fc-fdrdot').style.background = lvl.color;
+      fdr.querySelector('.fc-tfb').hidden = !(off && off.tfb);
+      fdr.title = off ? `${off.district || 'District'} fire danger rating (${tfb.source || 'official'})`
+        + `${off.tfb ? ': Total Fire Ban' : ''}` : 'No official rating issued for this day yet';
+    }
+    const fireText = off && off.rating ? `, fire danger ${off.rating}${off.tfb ? ', Total Fire Ban' : ''}` : '';
     el.setAttribute('aria-label', `${i === 0 ? 'Today' : dayFmt.format(dt)}: ${text}, ${fmtDeg(d.min, 0)} to ${fmtDeg(d.max, 0)}`
-      + `${uvOk ? `, UV max ${fmt(d.uv, 0)} ${cat}` : ''}. Show hourly forecast`);
+      + `${uvOk ? `, UV max ${fmt(d.uv, 0)} ${cat}` : ''}${fireText}. Show hourly forecast`);
     return el;
   }));
 }

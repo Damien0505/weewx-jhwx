@@ -44,6 +44,24 @@ export const fireBand = bandOf(FIRE_LEVELS);
 /** { name, color, ink, range, advice } for an FBI value, or null. */
 export const fbiBand = bandOf(FBI_LEVELS);
 
+/** The FBI level for an official rating name ('High', 'No rating'), or null. */
+export function fbiLevelNamed(name) {
+  const n = String(name || '').toLowerCase();
+  return FBI_LEVELS.find((l) => l.name.toLowerCase() === n) || null;
+}
+
+/** Official rating entry for a local date (YYYY-MM-DD) from data/tfb.json. */
+export function tfbDay(tfb, date) {
+  return (tfb && Array.isArray(tfb.days) && tfb.days.find((d) => d.date === date)) || null;
+}
+
+/** Local date as YYYY-MM-DD, `add` days from today. */
+export function isoDay(add = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + add);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 // ------------------------------------------------------------------ FBI
 // AFDRS Fire Behaviour Index Technical Guides, version 2024.6.0 (NSW RFS,
 // June 2024): Grassland (CSIRO grassland model, Cheney et al. 1998) and

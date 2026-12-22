@@ -140,10 +140,10 @@ function renderNow() {
   // cloud cover: Open-Meteo current, else the live feed's (DivumWX-injected) value
   const cc = state.readings.get('cloudcover');
   const cloud = state.forecast && state.forecast.cloudCover !== null ? state.forecast.cloudCover : (cc.src ? cc.v : null);
-  renderHero($('#hero'), state.readings, state.trends, state.cfg, pos.alt, cloud);
+  renderHero($('#hero'), state.readings, state.trends, state.cfg, pos.alt, cloud, state.tfb);
   if (state.forecast) {
     $('#hero .hero-outlook').textContent = state.forecast.outlook();
-    renderForecast($('#forecast'), state.forecast);
+    renderForecast($('#forecast'), state.forecast, state.cfg.options.fire.tfb ? state.tfb : null);
   }
 }
 
@@ -154,6 +154,17 @@ async function refreshAstro() {
     console.warn(e);
   }
   setTimeout(refreshAstro, 15 * 60 * 1000);
+}
+
+/** Total Fire Ban feed (data/tfb.json, refreshed by WeeWX every 30 min). */
+async function refreshTfb() {
+  try {
+    state.tfb = await loadJson('tfb');   // shown at the next render tick
+    state.readings.tfb = state.tfb;
+  } catch (e) {
+    console.warn(e);
+  }
+  setTimeout(refreshTfb, 10 * 60 * 1000);
 }
 
 async function refreshCurrent() {
@@ -379,7 +390,8 @@ async function main() {
   state.maps = new MapsPanel($('#maps'), cfg, state.readings);
   state.maps.start();
 
-  await Promise.all([refreshCurrent(), refreshAstro()]);
+  const fireOpt = cfg.options.fire;
+  await Promise.all([refreshCurrent(), refreshAstro(), fireOpt.enabled && fireOpt.tfb ? refreshTfb() : null]);
   setInterval(renderAll, 1000);
 }
 

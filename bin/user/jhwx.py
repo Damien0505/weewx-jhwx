@@ -24,6 +24,7 @@ from weewx.cheetahgenerator import SearchList
 
 from user.jhwx_history import History
 from user import jhwx_mslp
+from user import jhwx_tfb
 from user import jhwx_lightning
 from user import jhwx_fire
 
@@ -111,6 +112,9 @@ class JhwxHelper(object):
             'forest_surface_load', 'forest_near_surface_load', 'forest_elevated_load',
             'forest_elevated_height', 'forest_canopy_load', 'forest_canopy_height',
             'fhs_surface', 'fhs_near_surface', 'near_surface_height')})
+        # Total Fire Ban / official rating feed (CFA district RSS); blank = off
+        self._tfb_feed = (fire.get('tfb_feed') or '').strip() if self.fire_enabled else ''
+        self.fire_info['tfb'] = bool(self._tfb_feed)
         # [[mslp]] subsection; a plain "mslp = false" (older skin.conf) still works
         mslp = extras.get('mslp', {})
         if not isinstance(mslp, dict):
@@ -135,6 +139,7 @@ class JhwxHelper(object):
         }
         self._station = (stn.latitude_f, stn.longitude_f)
         self._lightning_path = os.path.join(os.path.dirname(self._mslp_path), 'lightning.json')
+        self._tfb_path = os.path.join(os.path.dirname(self._mslp_path), 'tfb.json')
 
     @staticmethod
     def num(value, places=None):
@@ -185,6 +190,11 @@ class JhwxHelper(object):
         hours (Extras mslp = false turns this off)."""
         return jhwx_mslp.mslp_json(self._mslp_path, self.mslp_enabled, 'jhwx-weewx-skin/%s' % VERSION,
                                    self.mslp_bounds)
+
+    def tfb(self):
+        """data/tfb.json: Total Fire Ban and official rating from the
+        [[fire_danger]] tfb_feed, refreshed every 30 minutes."""
+        return jhwx_tfb.tfb_json(self._tfb_path, self._tfb_feed, 'jhwx-weewx-skin/%s' % VERSION)
 
     def lightning(self):
         """data/lightning.json: Xweather strikes, queried only while a storm
