@@ -29,7 +29,7 @@ OVERRIDES = {
         # as on prod (weewx.conf there), minus the WS90-only voltages
         'record_cutoff': {k: '2026-10-24 19:45' for k in ('radiation', 'UV', 'ET', 'barometer')},
         'fire_danger': {'enable': 'true', 'info_name': 'CFA',
-                        'info_url': 'https://www.cfa.vic.gov.au/warnings-restrictions/fire-danger-ratings',
+                        'info_url': 'https://www.cfa.vic.gov.au/warnings-and-restrictions/fire-bans-ratings-and-restrictions/total-fire-bans-fire-danger-ratings',
                         'info_extra': 'or the VicEmergency app'},
         'mslp': {'enable': 'true', 'bounds': ['-6', '-48', '102', '180'], 'chart_name': 'BoM synoptic chart',
                  'chart_url': 'https://www.bom.gov.au/australia/charts/synoptic_col.shtml'},

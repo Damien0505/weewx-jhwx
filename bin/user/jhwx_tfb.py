@@ -34,8 +34,12 @@ def _text(desc):
 
 
 def parse(xml_bytes):
-    """[{date: 'YYYY-MM-DD', tfb: bool|None, district, rating, text}] from the feed."""
+    """(days, link): [{date: 'YYYY-MM-DD', tfb: bool|None, district, rating,
+    text}] and the agency's page for the district (the channel link), if any."""
     root = ET.fromstring(xml_bytes)
+    link = (root.findtext('channel/link') or '').strip()
+    if not re.match(r'https?://', link):
+        link = None
     days = []
     for item in root.iter('item'):
         title = (item.findtext('title') or '').strip()
@@ -59,7 +63,7 @@ def parse(xml_bytes):
         days.append({'date': date, 'tfb': tfb, 'district': district, 'rating': rating, 'text': text[:600]})
     if not days:
         raise ValueError('no dated items in the feed')
-    return days
+    return days, link
 
 
 def fetch(url, user_agent):
@@ -87,7 +91,8 @@ def tfb_json(path, url, user_agent, now=None):
     else:
         old = None
     try:
-        out = {'url': url, 'source': 'CFA', 'days': fetch(url, user_agent), 'fetched': now, 'error': None}
+        days, link = fetch(url, user_agent)
+        out = {'url': url, 'source': 'CFA', 'link': link, 'days': days, 'fetched': now, 'error': None}
     except Exception as e:     # network, HTTP error, bad XML: keep the old entries
         log.error('jhwx: Total Fire Ban feed fetch failed: %s', e)
         out = dict(old or {'url': url, 'source': 'CFA', 'days': []}, error=str(e)[:200],

@@ -60,10 +60,12 @@ function renderTfb(el, tfb, fopt) {
   const src = tfb.source || 'fire agency';
   el.textContent = `Total Fire Ban ${when}`;
   el.classList.toggle('today', when === 'today');
-  if (fopt.info_url) el.href = fopt.info_url; else el.removeAttribute('href');
+  // the agency's own district page from the feed (kept current by them), else info_url
+  const href = [tfb.link, fopt.info_url].find((u) => typeof u === 'string' && /^https?:\/\//.test(u));
+  if (href) el.href = href; else el.removeAttribute('href');
   const rating = d.rating ? ` ${d.district || 'District'} fire danger rating: ${d.rating}.` : '';
   el.title = `${d.text}${rating} Source: ${src}.`;
-  el.setAttribute('aria-label', `Total Fire Ban ${when}.${rating} Source: ${src}${fopt.info_url ? ', opens their website' : ''}`);
+  el.setAttribute('aria-label', `Total Fire Ban ${when}.${rating} Source: ${src}${href ? ', opens their website' : ''}`);
 }
 
 export function renderHero(root, R, trends, cfg, sunAlt, cloud, tfb) {

@@ -240,7 +240,7 @@ This station's settings, for example:
             [[[[fire_danger]]]]
                 enable = true
                 info_name = CFA
-                info_url = https://www.cfa.vic.gov.au/warnings-restrictions/fire-danger-ratings
+                info_url = https://www.cfa.vic.gov.au/warnings-and-restrictions/fire-bans-ratings-and-restrictions/total-fire-bans-fire-danger-ratings
                 tfb_feed = https://www.cfa.vic.gov.au/cfa/rssfeed/central-firedistrict_rss.xml
             [[[[mslp]]]]
                 bounds = -6, -48, 102, 180
